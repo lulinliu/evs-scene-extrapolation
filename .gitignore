@@ -1,0 +1,17 @@
+# heavy / symlinked / generated — never commit
+models/
+data/
+data_cache/
+runs/
+ckpts/
+ref/
+third_party/
+logs/
+__pycache__/
+*.pyc
+*.pt
+*.pth
+*.safetensors
+*.mp4
+*.png
+*.zip
