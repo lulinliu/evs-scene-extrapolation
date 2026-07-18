@@ -1,17 +1,14 @@
-# heavy / symlinked / generated — never commit
-models/
-data/
-data_cache/
-runs/
-ckpts/
-ref/
-third_party/
-logs/
+# vendored external code (clone separately, see SETUP_LOCAL.md)
+code/permavid_src/
+# local run artifacts / caches / weights
+*.pt
+*.safetensors
+*.pth
 __pycache__/
 *.pyc
-*.pt
-*.pth
-*.safetensors
-*.mp4
-*.png
-*.zip
+runs/
+cache/
+frames/
+viz/
+ckpts/
+*.log
