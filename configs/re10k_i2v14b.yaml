@@ -1,0 +1,13 @@
+# Canonical run spec for the RE10K I2V-14B MCSDF finetune (reference; train.py takes CLI args).
+data:   data/re10k/cache          # 1000 cached clips (950 train / 50 val via manifest split)
+backbone: i2v14b                  # Wan2.1-I2V-14B-480P + geometry MemoryRead modules
+lora: 32                          # LoRA rank on the DiT (base frozen); memory modules trained full
+every: 5                          # insert a MemoryRead (3D-RoPE cross-attn + shortcut) every k layers
+steps: 3000
+lr: 5.0e-5
+unknown_w: 1.5                    # up-weight unknown tokens in the flow loss
+lam: 0.95                         # sampler per-token noise-ceiling coupling to knownness
+viz_every: 500
+ckpt_every: 500
+out: runs/re10k_i2v14b
+# memory pipeline (re10k_cache): out-and-back n_out=41, obs_stride=4, voxel=0.05, indoor metric depth

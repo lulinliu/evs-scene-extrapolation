@@ -1,0 +1,12 @@
+# large artifacts — never commit
+data/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+*.mp4
+*.png
+*.log
+__pycache__/
+*.pyc
