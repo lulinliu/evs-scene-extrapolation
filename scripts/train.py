@@ -13,21 +13,21 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # project root
 from PIL import Image
 from mcsdf import model as M
-from mcsdf.sampling import up2, to_img, prep_cond, fwd, sample
+from mcsdf.sampling import up2, to_img, prep_cond, fwd, sample, mem_source
 
 
-def train_step(pipe, d, unknown_w):
+def train_step(pipe, d, unknown_w, lam):
+    """Flow from the memory-informed source to x0 (matches the sampler): the model learns to CLEAN
+    the splat where known and GENERATE where unknown. Unknown tokens are up-weighted to force
+    generation quality (the half that a plain splat baseline cannot provide)."""
     x0 = d["x0"]; C, F, h, w = x0.shape[1:]; th, tw = d["th"], d["tw"]; L = F * th * tw
     K = d["k"]
-    if torch.rand(1).item() < 0.25:                                # keep per-frame DF in-distribution
-        t_tok = torch.rand(F, 1, 1, device=x0.device).expand(F, th, tw).clone()
-    else:                                                          # mean-then-spread along knownness
-        tbar = torch.rand(1, device=x0.device); spread = torch.minimum(tbar, 1 - tbar)
-        t_tok = (tbar + spread * (1 - 2 * K) + 0.02 * torch.randn_like(K)).clamp(0.0, 1.0)
+    src = mem_source(d, lam)                                       # known<-z_mem, unknown<-noise
+    tbar = torch.rand(F, 1, 1, device=x0.device)                  # per-frame t + mild jitter, full range
+    t_tok = (tbar + 0.05 * torch.randn(F, th, tw, device=x0.device)).clamp(0.0, 1.0)
     t_lat = up2(t_tok)[None, None].expand(1, C, F, h, w)
-    noise = torch.randn_like(x0)
-    x_t = ((1 - t_lat) * x0 + t_lat * noise).to(torch.bfloat16)
-    v = noise - x0
+    x_t = ((1 - t_lat) * x0 + t_lat * src).to(torch.bfloat16)
+    v = src - x0
     pred = fwd(pipe, d, x_t, t_tok.reshape(1, L) * 1000, grad_ckpt=True)
     wlat = up2(1.0 + (unknown_w - 1.0) * (1 - K))[None, None].expand(1, C, F, h, w)
     return ((pred.float() - v) ** 2 * wlat).mean() / wlat.mean()
@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--lora", type=int, default=32)
     ap.add_argument("--every", type=int, default=5)
-    ap.add_argument("--unknown_w", type=float, default=1.5)
+    ap.add_argument("--unknown_w", type=float, default=4.0)
     ap.add_argument("--lam", type=float, default=0.95)
     ap.add_argument("--viz_every", type=int, default=500)
     ap.add_argument("--ckpt_every", type=int, default=500)
@@ -105,11 +105,17 @@ def main():
     ema = None; t0 = time.time()
     for step in range(1, args.steps + 1):
         d = prep_cond(pipe, torch.load(random.choice(files)), dev)
-        loss = train_step(pipe, d, args.unknown_w)
+        loss = train_step(pipe, d, args.unknown_w, args.lam)
         opt.zero_grad(set_to_none=True); loss.backward()
-        if ddp:                                                # average gradients across GPUs
+        if ddp:                                                # average grads on GPU (NCCL), per dtype
+            from collections import defaultdict
+            buckets = defaultdict(list)
             for p in params:
-                if p.grad is not None: dist.all_reduce(p.grad); p.grad /= world
+                if p.grad is not None: buckets[p.grad.dtype].append(p.grad)
+            for grads in buckets.values():
+                flat = torch._utils._flatten_dense_tensors(grads)
+                dist.all_reduce(flat); flat.div_(world)
+                for g, s in zip(grads, torch._utils._unflatten_dense_tensors(flat, grads)): g.copy_(s)
         torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step()
         L_ = float(loss); ema = L_ if ema is None else 0.9 * ema + 0.1 * L_
         if is_main and step % 20 == 0:

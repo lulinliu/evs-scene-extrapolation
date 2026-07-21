@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MCSDF — pipeline & results</title>
+<style>
+  :root{ --bg:#0b1220; --panel:#111a2e; --line:#22304d; --text:#e5edff; --sub:#9fb2d6;
+         --amber:#f59e0b; --green:#22c55e; --cyan:#22d3ee; --red:#f87171; }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b1220,#0d1526);color:var(--text);
+       font-family:Inter,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:1240px;margin:0 auto;padding:40px 28px 80px}
+  h1{font-size:34px;font-weight:800;margin:0 0 6px;letter-spacing:-.02em}
+  .lead{color:var(--sub);font-size:17px;max-width:900px;margin:0 0 8px}
+  .tag{display:inline-block;font-size:12px;color:#0b1220;background:var(--amber);
+       padding:3px 10px;border-radius:999px;font-weight:700;margin-top:8px}
+  h2{font-size:22px;margin:44px 0 14px;font-weight:750;display:flex;align-items:center;gap:10px}
+  h2 .n{width:26px;height:26px;border-radius:8px;background:var(--panel);border:1px solid var(--line);
+        display:inline-flex;align-items:center;justify-content:center;font-size:14px;color:var(--cyan)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+  .arch img{width:100%;border-radius:12px;background:#fff;padding:10px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  video,.strip img{width:100%;border-radius:10px;display:block;background:#000}
+  .clip h3{margin:2px 0 4px;font-size:16px;font-weight:700}
+  .clip .meta{color:var(--sub);font-size:13px;margin-bottom:10px}
+  .rows{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--sub)}
+  .pill b{color:var(--text)}
+  .legend{display:flex;gap:22px;flex-wrap:wrap;color:var(--sub);font-size:14px;margin-top:6px}
+  .legend .k{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:middle}
+  .note{color:var(--sub);font-size:14px;border-left:3px solid var(--amber);padding:8px 0 8px 14px;margin:12px 0;background:#0e1830}
+  code{background:#0e1830;padding:1px 6px;border-radius:5px;color:#cfe0ff;font-size:13px}
+  a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MCSDF — Memory-Conditioned Scene Diffusion Forcing</h1>
+  <p class="lead">Posed scene extrapolation on Wan2.1-I2V-14B: reuse what a persistent 3D world memory
+     already knows, generate the unknown once, and keep it consistent when the camera revisits.</p>
+  <span class="tag">RealEstate10K · 1000 clips · 2-GPU finetune · checkpoint @ step 2200 / 3000</span>
+
+  <h2><span class="n">◇</span> Architecture</h2>
+  <div class="card arch"><img src="docs/architecture.svg" alt="MCSDF architecture"/></div>
+  <p class="note">The per-token noise “map” is the 3D memory <b>rendered into the current camera</b> — so
+     knownness survives camera motion, and a revisit reads back the same world. Green modules (3D-RoPE
+     cross-attention · confidence-gated shortcut · knownness→noise) are the contributions.</p>
+
+  <h2><span class="n">▶</span> Inference — RealEstate10K</h2>
+  <div class="card">
+    <div class="legend">
+      <span><span class="k" style="background:#cbd5e1"></span><b>top</b> = ground truth</span>
+      <span><span class="k" style="background:var(--green)"></span><b>middle</b> = MCSDF generated</span>
+      <span><span class="k" style="background:var(--amber)"></span><b>bottom</b> = memory reprojection (what the reader feeds in)</span>
+    </div>
+    <p class="clip meta" style="margin-top:12px">Each clip is an <b>out-and-back</b> trajectory (forward, then retrace) — the
+      first and last frames return to the same pose, so the generated row should reproduce the start on revisit.</p>
+    <div class="grid">
+      <div class="clip">
+        <h3>clip 343a98bd…</h3>
+        <div class="meta">bedroom · 81 frames · out-and-back</div>
+        <video src="runs/re10k_i2v14b/infer/infer_343a98bd8cfda2de_step2200.mp4" autoplay loop muted controls playsinline></video>
+      </div>
+      <div class="clip">
+        <h3>clip f7066db1…</h3>
+        <div class="meta">interior · 81 frames · out-and-back</div>
+        <video src="runs/re10k_i2v14b/infer/infer_f7066db19ea7dde5_step2200.mp4" autoplay loop muted controls playsinline></video>
+      </div>
+    </div>
+    <p class="note">Honest read @ step 2200 (mid-training): well-covered views (start &amp; the return to start)
+      are coherent and <b>cleaner than the raw memory reprojection</b> — the model denoises the point-splat and
+      generates. The swept-through middle (thin memory coverage) is still smeary; it sharpens with more steps.</p>
+  </div>
+
+  <h2><span class="n">◫</span> Still strips (frame 0 · ¼ · ½ · ¾ · last)</h2>
+  <div class="card"><div class="strip"><img src="runs/re10k_i2v14b/infer/strip_343a98bd8cfda2de_step2200.png" alt="strip 1"/></div></div>
+  <div class="card"><div class="strip"><img src="runs/re10k_i2v14b/infer/strip_f7066db19ea7dde5_step2200.png" alt="strip 2"/></div></div>
+
+  <p class="lead" style="margin-top:30px;font-size:14px">Generated by <code>scripts/infer.py</code> from
+     <code>runs/re10k_i2v14b/ckpt_last.pt</code>. Training continues to step 3000; re-run inference for the final model.</p>
+</div>
+</body>
+</html>

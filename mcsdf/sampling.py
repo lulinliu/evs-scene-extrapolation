@@ -49,23 +49,24 @@ def fwd(pipe, d, x_t, tok_ts, grad_ckpt):
                            mem=d.get("mem"), grad_ckpt=grad_ckpt)
 
 
+def mem_source(d, lam):
+    """Memory-informed flow source: known tokens <- memory latent z_mem, unknown <- noise.
+    Both train and sample use the interpolant x_t = (1-t)x0 + t*src, so the model learns to CLEAN
+    the splat (known) and GENERATE (unknown) rather than denoise from an OOD memory init."""
+    x0 = d["x0"]; C, F, h, w = x0.shape[1:]
+    a = up2((lam * d["k"]).clamp(0, 1))[None, None].expand(1, C, F, h, w)   # per-token memory trust
+    return a * d["z_mem"] + (1 - a) * torch.randn_like(x0)
+
+
 @torch.no_grad()
 def sample(pipe, d, lam=0.95, steps=24, hard=0.0):
-    """Per-token Diffusion-Forcing flow sampler. Known tokens start near the memory latent at a
-    low noise ceiling; unknown from full noise. `hard`>0 adds a latent copy of known content."""
+    """Flow sampler from the memory-informed source to x0 (matches training)."""
     dev = pipe.device
     x0 = d["x0"]; C, F, h, w = x0.shape[1:]; th, tw = d["th"], d["tw"]; L = F * th * tw
-    K = d["k"]; Tceil = 1 - lam * K
-    Tlat = up2(Tceil)[None, None].expand(1, C, F, h, w)
-    x = (1 - Tlat) * d["z_mem"] + Tlat * torch.randn_like(x0)
+    x = mem_source(d, lam).clone()
     us = torch.linspace(1, 0, steps + 1, device=dev)
     for i in range(steps):
-        t_tok = torch.minimum(torch.full_like(K, us[i]), Tceil)
-        tn = torch.minimum(torch.full_like(K, us[i + 1]), Tceil)
-        pred = fwd(pipe, d, x.to(torch.bfloat16), t_tok.reshape(1, L) * 1000, grad_ckpt=False)
-        dt = up2(tn - t_tok)[None, None].expand(1, C, F, h, w)
-        x = x + dt * pred.float()
-    if hard > 0:
-        khard = up2((K > 0.6).float())[None, None].expand(1, C, F, h, w)
-        x = x + hard * khard * (d["z_mem"] - x)
+        tok = torch.full((1, L), float(us[i]) * 1000, device=dev)
+        pred = fwd(pipe, d, x.to(torch.bfloat16), tok, grad_ckpt=False)
+        x = x + (us[i + 1] - us[i]) * pred.float()
     return x

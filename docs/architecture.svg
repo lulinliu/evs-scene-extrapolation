@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 980" font-family="Inter, Helvetica, Arial, sans-serif">
+  <rect width="1720" height="980" fill="#ffffff"/>
+  <style>
+    .t{fill:#0f172a} .sub{fill:#475569} .wht{fill:#ffffff}
+    .lbl{font-size:19px;font-weight:600} .small{font-size:14px} .tiny{font-size:12.5px}
+    .box{rx:14;ry:14;stroke-width:2}
+    .flow{stroke:#334155;stroke-width:2.5;fill:none;marker-end:url(#ar)}
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <text x="60" y="60" class="t" font-size="34" font-weight="800">MCSDF — Memory-Conditioned Scene Diffusion Forcing</text>
+  <text x="61" y="92" class="sub" font-size="18">Posed scene extrapolation on Wan2.1-I2V-14B: reuse what the world memory knows, generate the unknown once, keep it consistent on revisit.</text>
+
+  <!-- INPUTS -->
+  <rect class="box" x="60" y="150" width="215" height="150" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="167" y="182" text-anchor="middle" class="t lbl">Inputs</text>
+  <text x="167" y="214" text-anchor="middle" class="sub small">Sparse observed frames</text>
+  <text x="167" y="240" text-anchor="middle" class="sub small">Target camera trajectory</text>
+  <text x="167" y="264" text-anchor="middle" class="sub small">(poses, intrinsics)</text>
+
+  <!-- GEOMETRY -->
+  <rect class="box" x="315" y="150" width="240" height="150" fill="#eef2ff" stroke="#6366f1"/>
+  <text x="435" y="182" text-anchor="middle" class="t lbl">Geometry lift</text>
+  <text x="435" y="214" text-anchor="middle" class="sub small">Feed-forward metric depth</text>
+  <text x="435" y="238" text-anchor="middle" class="sub tiny">(Depth-Anything-V2)</text>
+  <text x="435" y="266" text-anchor="middle" class="sub small">back-project → 3D points</text>
+  <text x="435" y="288" text-anchor="middle" class="sub tiny">depth = memory index, not pixels</text>
+
+  <!-- WORLD MEMORY (persistent hub) -->
+  <rect class="box" x="595" y="140" width="270" height="330" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+  <text x="730" y="176" text-anchor="middle" class="t lbl" font-size="21">Persistent World Memory</text>
+  <text x="730" y="200" text-anchor="middle" class="sub tiny">voxel-hashed 3D points (world frame)</text>
+  <line x1="620" y1="214" x2="840" y2="214" stroke="#f59e0b" stroke-width="1"/>
+  <text x="730" y="242" text-anchor="middle" class="sub small">• 3D position   • appearance / feat</text>
+  <text x="730" y="268" text-anchor="middle" class="sub small">• observation count  n</text>
+  <text x="730" y="294" text-anchor="middle" class="sub small">• viewing directions</text>
+  <text x="730" y="320" text-anchor="middle" class="sub small">• observed vs hypothesis</text>
+  <text x="730" y="360" text-anchor="middle" class="t small" font-weight="700">accumulates across the trajectory</text>
+  <text x="730" y="384" text-anchor="middle" class="sub tiny">additive · order-independent · no forgetting</text>
+  <rect x="628" y="404" width="204" height="46" rx="9" fill="#fffbeb" stroke="#f59e0b"/>
+  <text x="730" y="424" text-anchor="middle" class="t tiny" font-weight="700">the state that replaces a 3DGS fit</text>
+  <text x="730" y="441" text-anchor="middle" class="sub tiny">(a scene, not a per-clip 2D map)</text>
+
+  <!-- READER -->
+  <rect class="box" x="905" y="150" width="255" height="330" fill="#ecfeff" stroke="#06b6d4"/>
+  <text x="1032" y="182" text-anchor="middle" class="t lbl">Reader (per target view)</text>
+  <text x="1032" y="206" text-anchor="middle" class="sub tiny">z-buffer render memory → current camera</text>
+  <rect x="925" y="224" width="215" height="66" rx="9" fill="#ffffff" stroke="#06b6d4"/>
+  <text x="1032" y="250" text-anchor="middle" class="t small" font-weight="700">knownness field  k ∈ [0,1]</text>
+  <text x="1032" y="272" text-anchor="middle" class="sub tiny">coverage × count × view-diversity</text>
+  <rect x="925" y="300" width="215" height="52" rx="9" fill="#ffffff" stroke="#06b6d4"/>
+  <text x="1032" y="323" text-anchor="middle" class="t small" font-weight="700">z_mem: reprojected memory latent</text>
+  <text x="1032" y="342" text-anchor="middle" class="sub tiny">per-token content to reuse</text>
+  <rect x="925" y="362" width="215" height="52" rx="9" fill="#ffffff" stroke="#06b6d4"/>
+  <text x="1032" y="385" text-anchor="middle" class="t small" font-weight="700">per-token 3D world position  X</text>
+  <text x="1032" y="404" text-anchor="middle" class="sub tiny">key for geometry-keyed attention</text>
+  <text x="1032" y="446" text-anchor="middle" class="sub tiny">a depth-buffer-like render of the 3D memory</text>
+
+  <!-- DiT backbone -->
+  <rect class="box" x="1200" y="140" width="330" height="470" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+  <text x="1365" y="174" text-anchor="middle" class="t lbl" font-size="21">Wan2.1-I2V-14B DiT</text>
+  <text x="1365" y="197" text-anchor="middle" class="sub tiny">frozen backbone + LoRA · 4 conditioning channels</text>
+
+  <rect x="1220" y="212" width="290" height="60" rx="9" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="1365" y="234" text-anchor="middle" class="t small" font-weight="700">① concat + self-attn  (I2V native)</text>
+  <text x="1365" y="256" text-anchor="middle" class="sub tiny">reference-image latent y + CLIP</text>
+
+  <rect x="1220" y="282" width="290" height="66" rx="9" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="1365" y="305" text-anchor="middle" class="t small" font-weight="700">② 3D-RoPE cross-attention</text>
+  <text x="1365" y="327" text-anchor="middle" class="sub tiny">Q@X  ←read─  memory slots K,V @P</text>
+  <text x="1365" y="343" text-anchor="middle" class="sub tiny">same 3D point → retrieved by geometry</text>
+
+  <rect x="1220" y="358" width="290" height="60" rx="9" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="1365" y="381" text-anchor="middle" class="t small" font-weight="700">③ confidence-gated ResNet shortcut</text>
+  <text x="1365" y="403" text-anchor="middle" class="sub tiny">exact match → copy content through (hard)</text>
+
+  <rect x="1220" y="428" width="290" height="66" rx="9" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="1365" y="451" text-anchor="middle" class="t small" font-weight="700">④ per-token Diffusion Forcing</text>
+  <text x="1365" y="473" text-anchor="middle" class="sub tiny">knownness k → per-token noise level</text>
+  <text x="1365" y="489" text-anchor="middle" class="sub tiny">known→low (reuse) · unknown→high (generate)</text>
+
+  <rect x="1220" y="512" width="290" height="76" rx="9" fill="#eef2ff" stroke="#6366f1"/>
+  <text x="1365" y="538" text-anchor="middle" class="t small" font-weight="700">flow-matching denoise → x0</text>
+  <text x="1365" y="560" text-anchor="middle" class="sub tiny">per-token timestep t_i on the DiT token grid</text>
+  <text x="1365" y="578" text-anchor="middle" class="sub tiny">→ VAE decode</text>
+
+  <!-- OUTPUT -->
+  <rect class="box" x="1570" y="300" width="120" height="150" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="1630" y="368" text-anchor="middle" class="t lbl">Generated</text>
+  <text x="1630" y="392" text-anchor="middle" class="t lbl">video</text>
+
+  <!-- forward arrows -->
+  <path class="flow" d="M275 225 H313"/>
+  <path class="flow" d="M555 225 H593"/>
+  <path class="flow" d="M865 260 H903"/>
+  <path class="flow" d="M1160 300 H1198"/>
+  <path class="flow" d="M1530 375 H1568"/>
+
+  <!-- WRITE-BACK loop -->
+  <path d="M1630 450 V690 H730 V472" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#arR)"/>
+  <rect x="900" y="662" width="560" height="56" rx="10" fill="#fef2f2" stroke="#dc2626"/>
+  <text x="1180" y="686" text-anchor="middle" class="t small" font-weight="700" fill="#b91c1c">Write-back: generated unknown → back-project → hypothesis points</text>
+  <text x="1180" y="706" text-anchor="middle" class="sub tiny" fill="#b91c1c">“sample the unknown once” → it becomes persistent world state → consistent on any revisit</text>
+
+  <!-- legend -->
+  <rect x="60" y="820" width="1600" height="110" rx="12" fill="#fafafa" stroke="#e2e8f0"/>
+  <text x="80" y="852" class="t lbl">Contributions</text>
+  <rect x="80" y="866" width="20" height="20" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="110" y="882" class="sub small">green = novel modules (②③④): geometry-keyed memory read, hard-preservation shortcut, knownness-driven per-token noise</text>
+  <rect x="80" y="898" width="20" height="20" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <text x="110" y="914" class="sub small">amber = persistent 3D world memory (the state carried across the trajectory)</text>
+  <text x="900" y="882" class="sub small" font-weight="700">Key idea:</text>
+  <text x="975" y="882" class="sub small">the per-token noise “map” is just the 3D memory rendered into the current camera —</text>
+  <text x="975" y="906" class="sub small">so knownness survives camera motion, and revisits read back the same world.</text>
+</svg>
